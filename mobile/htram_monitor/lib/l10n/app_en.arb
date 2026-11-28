@@ -208,5 +208,10 @@
     }
   },
   "showAll": "Show all",
-  "restoredMark": "date restored"
+  "restoredMark": "date restored",
+  "humComfort": "Comfortable",
+  "humDry": "Dry",
+  "humVeryDry": "Very dry",
+  "humHumid": "Humid",
+  "humVeryHumid": "Very humid"
 }

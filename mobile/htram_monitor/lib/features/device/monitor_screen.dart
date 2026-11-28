@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
 import '../common.dart';
+import '../levels.dart';
 import '../history/history_screen.dart';
 import 'device_controller.dart';
 
@@ -98,6 +99,12 @@ class _MonitorScreenState extends State<MonitorScreen> {
                             label: l.humidity,
                             value: m?.humidity.toString(),
                             unit: '%',
+                            accent: m == null
+                                ? null
+                                : humidityColor(humidityLevel(m.humidity)),
+                            caption: m == null
+                                ? null
+                                : humidityText(l, humidityLevel(m.humidity)),
                           ),
                         ),
                       ],
@@ -240,6 +247,8 @@ class _ValueCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.unit,
+    this.accent,
+    this.caption,
   });
 
   final IconData icon;
@@ -247,9 +256,19 @@ class _ValueCard extends StatelessWidget {
   final String? value;
   final String unit;
 
+  /// Цвет оценки (полоса слева и подпись); null — без оценки.
+  final Color? accent;
+  final String? caption;
+
   @override
   Widget build(BuildContext context) => Card(
-    child: Padding(
+    child: Container(
+      decoration: accent == null
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border(left: BorderSide(color: accent!, width: 6)),
+            ),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,6 +293,12 @@ class _ValueCard extends StatelessWidget {
               Text(unit),
             ],
           ),
+          if (caption != null)
+            Text(
+              caption!,
+              style: TextStyle(color: accent),
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
     ),

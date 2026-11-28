@@ -364,4 +364,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoredMark => 'date restored';
+
+  @override
+  String get humComfort => 'Comfortable';
+
+  @override
+  String get humDry => 'Dry';
+
+  @override
+  String get humVeryDry => 'Very dry';
+
+  @override
+  String get humHumid => 'Humid';
+
+  @override
+  String get humVeryHumid => 'Very humid';
 }

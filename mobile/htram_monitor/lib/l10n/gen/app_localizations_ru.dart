@@ -366,4 +366,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get restoredMark => 'дата восстановлена';
+
+  @override
+  String get humComfort => 'Комфортно';
+
+  @override
+  String get humDry => 'Сухо';
+
+  @override
+  String get humVeryDry => 'Очень сухо';
+
+  @override
+  String get humHumid => 'Влажно';
+
+  @override
+  String get humVeryHumid => 'Очень влажно';
 }

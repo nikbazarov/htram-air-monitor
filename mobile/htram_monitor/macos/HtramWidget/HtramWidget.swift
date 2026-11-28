@@ -18,12 +18,27 @@ struct Snapshot: Codable {
   var spark: [Int]?
   var sparkHours: Double?
 
+  /// Момент, для которого рисуется запись таймлайна (не кодируется
+  /// приложением; nil — текущее время).
+  var refDate: Date?
+
   var date: Date? { ts.map { Date(timeIntervalSince1970: $0) } }
 
   /// Нет свежего ответа: приложение не подключено или молчит дольше 5 мин.
   var isStale: Bool {
     guard let d = date, connected == true else { return true }
-    return Date().timeIntervalSince(d) > 300
+    return (refDate ?? Date()).timeIntervalSince(d) > 300
+  }
+
+  /// Сколько прошло с ответа датчика, с точностью до минуты.
+  func ago(_ l: L10n) -> String {
+    guard let d = date else { return l.noData }
+    let minutes = Int((refDate ?? Date()).timeIntervalSince(d) / 60)
+    if minutes < 1 { return l.justNow }
+    let f = RelativeDateTimeFormatter()
+    f.locale = Locale(identifier: l.ru ? "ru" : "en")
+    f.unitsStyle = .short
+    return f.localizedString(fromTimeInterval: -Double(minutes * 60))
   }
 
   static let sample = Snapshot(
@@ -58,6 +73,7 @@ struct L10n {
   var hum: String { ru ? "Влажность" : "Humidity" }
   var battery: String { ru ? "Батарея" : "Battery" }
   var stale: String { ru ? "нет связи" : "offline" }
+  var justNow: String { ru ? "только что" : "just now" }
   func hours(_ h: Double) -> String { ru ? "\(Int(h)) ч" : "\(Int(h)) h" }
   var description: String {
     ru ? "CO₂, температура и влажность с датчика HTRAM" : "CO₂, temperature and humidity from the HTRAM sensor"
@@ -68,6 +84,16 @@ func co2Color(_ v: Int) -> Color {
   switch v {
   case ..<800: return Color(red: 0.18, green: 0.83, blue: 0.48)
   case ..<1200: return Color(red: 0.97, green: 0.79, blue: 0.28)
+  default: return Color(red: 1.0, green: 0.54, blue: 0.0)
+  }
+}
+
+/// Влажность: комфорт 40–60 %, пограничные 30–40 и 60–70 %, иначе плохо.
+/// Те же пороги, что в lib/features/levels.dart.
+func humColor(_ h: Int) -> Color {
+  switch h {
+  case 40...60: return Color(red: 0.18, green: 0.83, blue: 0.48)
+  case 30..<40, 61...70: return Color(red: 0.97, green: 0.79, blue: 0.28)
   default: return Color(red: 1.0, green: 0.54, blue: 0.0)
   }
 }
@@ -95,10 +121,20 @@ struct Provider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-    // Приложение само просит перерисовку при новых данных; периодическое
-    // обновление нужно только чтобы показать устаревание.
-    let entry = Entry(date: .now, snap: Shared.load())
-    completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(15 * 60))))
+    // Приложение само просит перерисовку при новых данных. Чтобы подпись
+    // «N мин назад» и признак устаревания шли без пробуждения расширения,
+    // заранее готовим записи на каждую минуту на 30 минут вперёд
+    // (вместо посекундного Text(.relative)).
+    let snap = Shared.load()
+    let start = Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? .now
+    var entries: [Entry] = []
+    for m in 0..<30 {
+      let date = m == 0 ? Date.now : start.addingTimeInterval(Double(m) * 60)
+      var s = snap
+      s?.refDate = date
+      entries.append(Entry(date: date, snap: s))
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
   }
 }
 
@@ -151,9 +187,9 @@ struct Updated: View {
 
   var body: some View {
     HStack(spacing: 3) {
-      if let s = snap, let d = s.date {
+      if let s = snap, s.date != nil {
         Image(systemName: s.isStale ? "wifi.slash" : "clock")
-        Text(d, style: .relative)
+        Text(s.ago(l))
       } else {
         Text(l.noData)
       }
@@ -200,11 +236,12 @@ struct Sparkline: View {
 struct Metric: View {
   let icon: String
   let value: String
+  var tint: Color? = nil
 
   var body: some View {
     HStack(spacing: 4) {
-      Image(systemName: icon).frame(width: 14).foregroundStyle(.secondary)
-      Text(value).monospacedDigit()
+      Image(systemName: icon).frame(width: 14).foregroundStyle(tint ?? .secondary)
+      Text(value).monospacedDigit().foregroundStyle(tint ?? .primary)
     }
     .font(.callout)
   }
@@ -228,6 +265,14 @@ struct WidgetView: View {
           HStack {
             Text("CO₂").font(.caption.weight(.semibold))
             Spacer()
+            if let h = s?.hum {
+              HStack(spacing: 2) {
+                Image(systemName: "humidity")
+                Text("\(h)%").monospacedDigit()
+              }
+              .font(.caption2)
+              .foregroundStyle((s?.isStale ?? true) ? Color.secondary : humColor(h))
+            }
             if s?.charging == true { Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(.yellow) }
           }
           Co2Block(snap: s)
@@ -243,7 +288,9 @@ struct WidgetView: View {
           VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
               Metric(icon: "thermometer.medium", value: s?.temp.map { "\($0)°" } ?? "—")
-              Metric(icon: "humidity", value: s?.hum.map { "\($0)%" } ?? "—")
+              Metric(
+                icon: "humidity", value: s?.hum.map { "\($0)%" } ?? "—",
+                tint: (s?.isStale ?? true) ? nil : s?.hum.map(humColor))
               Metric(
                 icon: s?.charging == true ? "battery.100.bolt" : "battery.75",
                 value: s?.battery.map { "\($0)/4" } ?? "—")
@@ -287,4 +334,25 @@ struct HtramWidget: Widget {
 @main
 struct HtramWidgetBundle: WidgetBundle {
   var body: some Widget { HtramWidget() }
+}
+
+// MARK: - Превью для холста Xcode (Editor → Canvas)
+
+#Preview("Small", as: .systemSmall) {
+  HtramWidget()
+} timeline: {
+  Entry(date: .now, snap: .sample)
+  Entry(date: .now, snap: nil)
+}
+
+#Preview("Medium", as: .systemMedium) {
+  HtramWidget()
+} timeline: {
+  Entry(date: .now, snap: .sample)
+  Entry(
+    date: .now,
+    snap: Snapshot(
+      co2: 1350, temp: 24, hum: 27, battery: 1, charging: true,
+      ts: Date().addingTimeInterval(-900).timeIntervalSince1970, device: "HTRAM",
+      connected: false, lang: "ru", spark: Snapshot.sample.spark, sparkHours: 3))
 }

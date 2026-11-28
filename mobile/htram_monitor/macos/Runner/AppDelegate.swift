@@ -150,6 +150,17 @@ final class HtramStatus: NSObject, NSMenuDelegate {
     button.toolTip = "HTRAM Monitor"
   }
 
+  /// Пороги — как в lib/features/levels.dart.
+  private func humidityWord(_ h: Int) -> String {
+    switch h {
+    case ..<30: return ru ? "очень сухо" : "very dry"
+    case 30..<40: return ru ? "сухо" : "dry"
+    case 40...60: return ru ? "комфортно" : "comfortable"
+    case 61...70: return ru ? "влажно" : "humid"
+    default: return ru ? "очень влажно" : "very humid"
+    }
+  }
+
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     func info(_ s: String) {
@@ -160,7 +171,9 @@ final class HtramStatus: NSObject, NSMenuDelegate {
     if let co2 = int("co2") {
       info("CO₂: \(co2) ppm")
       if let t = int("temp") { info((ru ? "Температура: " : "Temperature: ") + "\(t) °C") }
-      if let h = int("hum") { info((ru ? "Влажность: " : "Humidity: ") + "\(h) %") }
+      if let h = int("hum") {
+        info((ru ? "Влажность: " : "Humidity: ") + "\(h) % · " + humidityWord(h))
+      }
       if let b = int("battery") {
         let charging = (snapshot["charging"] as? Bool) == true
         info((ru ? "Батарея: " : "Battery: ") + "\(b)/4" + (charging ? " ⚡" : ""))

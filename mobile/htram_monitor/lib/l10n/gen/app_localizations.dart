@@ -715,6 +715,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'date restored'**
   String get restoredMark;
+
+  /// No description provided for @humComfort.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable'**
+  String get humComfort;
+
+  /// No description provided for @humDry.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry'**
+  String get humDry;
+
+  /// No description provided for @humVeryDry.
+  ///
+  /// In en, this message translates to:
+  /// **'Very dry'**
+  String get humVeryDry;
+
+  /// No description provided for @humHumid.
+  ///
+  /// In en, this message translates to:
+  /// **'Humid'**
+  String get humHumid;
+
+  /// No description provided for @humVeryHumid.
+  ///
+  /// In en, this message translates to:
+  /// **'Very humid'**
+  String get humVeryHumid;
 }
 
 class _AppLocalizationsDelegate
