@@ -12,3 +12,7 @@ PRODUCT_BUNDLE_IDENTIFIER = dev.htram.htramMonitor
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.htram. All rights reserved.
+
+// Подпись Personal Team: нужна для App Group (обмен данными с виджетом).
+DEVELOPMENT_TEAM = 6H7B2T627C
+CODE_SIGN_IDENTITY = Apple Development

@@ -26,6 +26,13 @@
 - Все 896 записей датированы 2021-01-01 00:04–14:55 UTC: без синхронизации часы датчика, по-видимому, стартуют с 2021-01-01. Записей после синхронизации в журнале пока нет; предположение — журнал пишется страницами по 128 байт (16 записей ≈ 16 мин).
 - Восстановление дат (`lib/data/time_restore.dart`): если в журнале за серией записей с несинхронизированным временем (< 2022) идёт запись с реальным временем, серия сдвигается на `первая_синхронная − 60 с − последняя_несинхронная`. Исходная метка датчика хранится в `device_ts` и выгружается в CSV вместе с признаком `time_restored`; дедупликация идёт по ней.
 
+## macOS: виджет и строка меню
+
+- Виджет WidgetKit (`macos/HtramWidget/`, таргет `HtramWidgetExtension`): маленький — CO₂ с кольцом и временем обновления, средний — плюс температура, влажность, батарея и график CO₂ за 3 ч.
+- Строка меню: цветная точка и CO₂ (`○` и серый цвет — данные устарели), по клику — сводка, «Открыть», «Завершить». Закрытие окна не завершает приложение.
+- Данные передаёт приложение: `lib/platform/desktop_bridge.dart` → канал `htram/desktop` → `macos/Runner/AppDelegate.swift` → App Group `$(TeamIdentifierPrefix)dev.htram.htramMonitor.shared` → виджет. Сам виджет к датчику не подключается, свежие данные есть, пока приложение запущено и подключено.
+- Подпись: Personal Team `6H7B2T627C` (в `macos/Runner/Configs/AppInfo.xcconfig` и настройках таргета виджета). Сборка с регистрацией профиля: `flutter build macos --release --config-only`, затем `xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release -allowProvisioningUpdates build`.
+
 ## Иконка
 
 Исходники — `assets/icon/*.svg`, PNG отрендерены из них; платформенные иконки генерирует `dart run flutter_launcher_icons` (настройки в `flutter_launcher_icons.yaml`).

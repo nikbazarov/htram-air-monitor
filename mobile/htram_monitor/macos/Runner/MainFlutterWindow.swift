@@ -12,5 +12,9 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     self.title = "HTRAM Monitor"
+    // Окно только скрывается: Flutter-движок и BLE продолжают работать.
+    self.isReleasedWhenClosed = false
+    HtramStatus.shared.attach(
+      messenger: flutterViewController.engine.binaryMessenger, window: self)
   }
 }
