@@ -34,6 +34,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   MeasurementSource? _source;
   List<Measurement> _data = const [];
   bool _loading = true;
+
+  /// Последняя запись вне выбранного периода (для подсказки).
+  DateTime? _latest;
   HistoryOutcome? _lastOutcome;
 
   @override
@@ -56,9 +59,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       fromUtc: _from,
       source: _source,
     );
+    DateTime? latest;
+    if (list.isEmpty && _period != Period.all && mounted) {
+      latest = await AppScope.of(context).storage
+          .latestTime(deviceId: widget.deviceId, source: _source);
+    }
     if (mounted) {
       setState(() {
         _data = list;
+        _latest = latest;
         _loading = false;
       });
     }
@@ -159,12 +168,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _data.isEmpty
-                ? Center(child: Text(l.noMeasurements))
+                ? _EmptyPeriod(
+                    latest: _latest,
+                    onShowAll: () {
+                      _period = Period.all;
+                      _load();
+                    },
+                  )
                 : _Chart(data: _data, metric: _metric),
           ),
           const SizedBox(height: 8),
           Text(
-            l.recordsCount(_data.length),
+            [
+              l.recordsCount(_data.length),
+              if (_data.any((m) => m.timeRestored))
+                '${_data.where((m) => m.timeRestored).length} — ${l.restoredMark}',
+            ].join(' · '),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -252,6 +271,10 @@ class _DownloadPanel extends StatelessWidget {
             if (status != null) ...[
               const SizedBox(height: 8),
               Text(status, textAlign: TextAlign.center),
+            ],
+            if (h != null && !running && h.restored > 0) ...[
+              const SizedBox(height: 8),
+              Text(l.historyRestored(h.restored), textAlign: TextAlign.center),
             ],
             const SizedBox(height: 8),
             Text(
@@ -354,6 +377,35 @@ class _Chart extends StatelessWidget {
         ],
       ),
       duration: Duration.zero,
+    );
+  }
+}
+
+class _EmptyPeriod extends StatelessWidget {
+  const _EmptyPeriod({required this.latest, required this.onShowAll});
+  final DateTime? latest;
+  final VoidCallback onShowAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = latest;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            t == null
+                ? l.noMeasurements
+                : l.emptyPeriodLatest(formatLocalDateTime(context, t)),
+            textAlign: TextAlign.center,
+          ),
+          if (t != null) ...[
+            const SizedBox(height: 8),
+            TextButton(onPressed: onShowAll, child: Text(l.showAll)),
+          ],
+        ],
+      ),
     );
   }
 }

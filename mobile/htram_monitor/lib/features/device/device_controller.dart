@@ -8,6 +8,7 @@ import '../../ble/htram_transport.dart';
 import '../../ble/permissions.dart';
 import '../../data/models.dart';
 import '../../data/storage.dart';
+import '../../data/time_restore.dart';
 import '../../protocol/htram_protocol.dart';
 
 enum ConnState {
@@ -50,6 +51,7 @@ class HistoryProgress {
     required this.blocks,
     required this.received,
     required this.added,
+    this.restored = 0,
   });
 
   final HistoryOutcome outcome;
@@ -60,6 +62,9 @@ class HistoryProgress {
 
   /// Новых записей сохранено (без дубликатов).
   final int added;
+
+  /// Записей, чьи даты пересчитаны из сдвига часов датчика.
+  final int restored;
 
   bool get isRunning => outcome == HistoryOutcome.running;
 }
@@ -467,13 +472,15 @@ class DeviceController extends ChangeNotifier {
     _historyCancel = false;
     _pollTimer?.cancel();
     _pollTimer = null;
-    var blocks = 0, received = 0, added = 0;
+    var blocks = 0, received = 0, added = 0, restored = 0;
+    final allDeviceTs = <int>[]; // в порядке адресов журнала
     void progress(HistoryOutcome o) {
       history = HistoryProgress(
         outcome: o,
         blocks: blocks,
         received: received,
         added: added,
+        restored: restored,
       );
       _notify();
     }
@@ -521,6 +528,7 @@ class DeviceController extends ChangeNotifier {
         }
         blocks++;
         received += block.records.length;
+        allDeviceTs.addAll(block.records.map((r) => r.timestamp));
         added += await storage.insertHistory([
           for (final r in block.records)
             Measurement(
@@ -530,6 +538,7 @@ class DeviceController extends ChangeNotifier {
               co2: r.co2,
               temperature: r.temperature,
               humidity: r.humidity,
+              deviceTs: r.timestamp,
             ),
         ]);
         progress(HistoryOutcome.running);
@@ -553,12 +562,38 @@ class DeviceController extends ChangeNotifier {
           : HistoryOutcome.disconnected;
     }
     _pendingBlock = null;
+    // Даты записей до синхронизации — по скачку часов в журнале.
+    final fixed = restoreTimes(allDeviceTs);
+    final map = <int, DateTime>{
+      for (var i = 0; i < fixed.length; i++)
+        if (fixed[i] != null)
+          allDeviceTs[i]: DateTime.fromMillisecondsSinceEpoch(
+            fixed[i]! * 1000,
+            isUtc: true,
+          ),
+    };
+    restored = map.length;
+    if (map.isNotEmpty) {
+      await storage.applyRestoredTimes(deviceId!, map);
+    }
     _log(
       'history ${outcome.name}: blocks=$blocks received=$received '
-      'added=$added crcErrors=${link.assembler.crcErrors} '
+      'added=$added restored=$restored crcErrors=${link.assembler.crcErrors} '
       'dropped=${link.assembler.droppedBytes}',
     );
-    if (history?.isRunning ?? false) progress(outcome);
+    if (history?.isRunning ?? false) {
+      progress(outcome);
+    } else if (history != null) {
+      final h = history!;
+      history = HistoryProgress(
+        outcome: h.outcome,
+        blocks: h.blocks,
+        received: h.received,
+        added: h.added,
+        restored: restored,
+      );
+      _notify();
+    }
     if (isConnected && identical(_link, link)) _startPolling();
   }
 

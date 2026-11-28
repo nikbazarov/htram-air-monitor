@@ -271,7 +271,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyDatesNote =>
-      'Записи, сделанные до синхронизации часов датчика, могут иметь неверные даты.';
+      'Без синхронизации часы датчика начинают с 2021-01-01. Если в журнале есть момент синхронизации, более ранние даты пересчитываются приблизительно; иначе остаются такими, как их записал датчик.';
 
   @override
   String get exportCsv => 'Экспорт CSV';
@@ -350,4 +350,20 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get aboutBody =>
       'Неофициальный локальный клиент для Honeywell HTRAM-V1-W. Протокол получен обратной разработкой; поведение конкретной прошивки не гарантируется.';
+
+  @override
+  String historyRestored(int n) {
+    return 'Даты $n записей, сделанных до синхронизации часов, пересчитаны по скачку часов (точность около ±1 мин).';
+  }
+
+  @override
+  String emptyPeriodLatest(String date) {
+    return 'Нет измерений за период. Последняя запись: $date.';
+  }
+
+  @override
+  String get showAll => 'Показать всё';
+
+  @override
+  String get restoredMark => 'дата восстановлена';
 }

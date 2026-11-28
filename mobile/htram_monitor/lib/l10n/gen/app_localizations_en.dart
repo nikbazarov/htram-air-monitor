@@ -269,7 +269,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyDatesNote =>
-      'Records made before the sensor clock was synced may have wrong dates.';
+      'Without sync the sensor clock starts at 2021-01-01. If the log contains the moment of sync, earlier dates are recalculated approximately; otherwise they stay as the sensor recorded them.';
 
   @override
   String get exportCsv => 'Export CSV';
@@ -348,4 +348,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutBody =>
       'Unofficial local client for the Honeywell HTRAM-V1-W. The protocol is reverse-engineered; behaviour of a particular firmware is not guaranteed.';
+
+  @override
+  String historyRestored(int n) {
+    return 'Dates of $n records made before clock sync were recalculated from the clock jump (about ±1 min).';
+  }
+
+  @override
+  String emptyPeriodLatest(String date) {
+    return 'No measurements for this period. Latest record: $date.';
+  }
+
+  @override
+  String get showAll => 'Show all';
+
+  @override
+  String get restoredMark => 'date restored';
 }

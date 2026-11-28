@@ -545,7 +545,7 @@ abstract class AppLocalizations {
   /// No description provided for @historyDatesNote.
   ///
   /// In en, this message translates to:
-  /// **'Records made before the sensor clock was synced may have wrong dates.'**
+  /// **'Without sync the sensor clock starts at 2021-01-01. If the log contains the moment of sync, earlier dates are recalculated approximately; otherwise they stay as the sensor recorded them.'**
   String get historyDatesNote;
 
   /// No description provided for @exportCsv.
@@ -691,6 +691,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unofficial local client for the Honeywell HTRAM-V1-W. The protocol is reverse-engineered; behaviour of a particular firmware is not guaranteed.'**
   String get aboutBody;
+
+  /// No description provided for @historyRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Dates of {n} records made before clock sync were recalculated from the clock jump (about ±1 min).'**
+  String historyRestored(int n);
+
+  /// No description provided for @emptyPeriodLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'No measurements for this period. Latest record: {date}.'**
+  String emptyPeriodLatest(String date);
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get showAll;
+
+  /// No description provided for @restoredMark.
+  ///
+  /// In en, this message translates to:
+  /// **'date restored'**
+  String get restoredMark;
 }
 
 class _AppLocalizationsDelegate

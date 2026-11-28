@@ -11,6 +11,8 @@ class Measurement {
     required this.humidity,
     this.battery,
     this.charging,
+    this.deviceTs,
+    this.timeRestored = false,
   });
 
   final String deviceId;
@@ -24,6 +26,12 @@ class Measurement {
   final int? battery;
   final bool? charging;
 
+  /// Только для history: исходная метка часов датчика, секунды.
+  final int? deviceTs;
+
+  /// Дата пересчитана из сдвига часов датчика (приблизительно).
+  final bool timeRestored;
+
   Map<String, Object?> toRow() => {
     'device_id': deviceId,
     'ts': timeUtc.millisecondsSinceEpoch,
@@ -33,6 +41,8 @@ class Measurement {
     'humidity': humidity,
     'battery': battery,
     'charging': charging == null ? null : (charging! ? 1 : 0),
+    'device_ts': deviceTs,
+    'time_restored': timeRestored ? 1 : 0,
   };
 
   static Measurement fromRow(Map<String, Object?> r) => Measurement(
@@ -44,6 +54,8 @@ class Measurement {
     humidity: r['humidity']! as int,
     battery: r['battery'] as int?,
     charging: r['charging'] == null ? null : r['charging'] == 1,
+    deviceTs: r['device_ts'] as int?,
+    timeRestored: r['time_restored'] == 1,
   );
 }
 

@@ -149,7 +149,7 @@
   "reasonTimeout": "no response from the sensor",
   "reasonFailed": "error",
   "reasonDisconnected": "connection lost",
-  "historyDatesNote": "Records made before the sensor clock was synced may have wrong dates.",
+  "historyDatesNote": "Without sync the sensor clock starts at 2021-01-01. If the log contains the moment of sync, earlier dates are recalculated approximately; otherwise they stay as the sensor recorded them.",
   "exportCsv": "Export CSV",
   "exportEmpty": "Nothing to export.",
   "settingsTitle": "Settings",
@@ -190,5 +190,23 @@
   "clear": "Clear",
   "emptyLog": "Log is empty",
   "about": "About",
-  "aboutBody": "Unofficial local client for the Honeywell HTRAM-V1-W. The protocol is reverse-engineered; behaviour of a particular firmware is not guaranteed."
+  "aboutBody": "Unofficial local client for the Honeywell HTRAM-V1-W. The protocol is reverse-engineered; behaviour of a particular firmware is not guaranteed.",
+  "historyRestored": "Dates of {n} records made before clock sync were recalculated from the clock jump (about ±1 min).",
+  "@historyRestored": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyPeriodLatest": "No measurements for this period. Latest record: {date}.",
+  "@emptyPeriodLatest": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "showAll": "Show all",
+  "restoredMark": "date restored"
 }
