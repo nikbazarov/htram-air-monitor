@@ -1,0 +1,194 @@
+{
+  "@@locale": "en",
+  "appTitle": "HTRAM Monitor",
+  "connectTitle": "Connect sensor",
+  "connectHint": "Turn on Bluetooth on the phone. Double-press the top button of the sensor: the Bluetooth icon should blink.",
+  "scan": "Search",
+  "scanAgain": "Search again",
+  "scanStop": "Stop",
+  "scanning": "Searching for sensors…",
+  "noDevicesFound": "No HTRAM sensors found. Make sure the sensor is in pairing mode and nearby.",
+  "foundDevices": "Found sensors",
+  "savedDevices": "Previous sensors",
+  "rssi": "{rssi} dBm",
+  "@rssi": {
+    "placeholders": {
+      "rssi": {
+        "type": "int"
+      }
+    }
+  },
+  "connect": "Connect",
+  "lastConnected": "Last connected {date}",
+  "@lastConnected": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsTitle": "Bluetooth permission needed",
+  "permissionsBody": "The app uses Bluetooth only to find the sensor and read its measurements. Data stays on this device.",
+  "permissionsBodyLegacy": "On this Android version, scanning for Bluetooth devices requires the location permission. Location is not stored or used.",
+  "grantPermission": "Allow",
+  "openSettings": "Open settings",
+  "retry": "Retry",
+  "errBluetoothOff": "Bluetooth is off. Turn it on and try again.",
+  "errBluetoothUnsupported": "This device does not support Bluetooth Low Energy.",
+  "errBluetoothUnauthorized": "Bluetooth access is not allowed for the app. Allow it in system settings.",
+  "errPermissionDenied": "Permission was not granted. Searching for the sensor is impossible without it.",
+  "errLocationServicesOff": "Location services are off. On this Android version they are required for Bluetooth search.",
+  "errScanFailed": "Search failed.",
+  "errConnectFailed": "Could not connect to the sensor. Move closer and check pairing mode.",
+  "errIncompatible": "This device does not look like an HTRAM sensor: the required Bluetooth service was not found.",
+  "errConnectionLost": "Connection lost.",
+  "stateIdle": "Disconnected",
+  "stateScanning": "Searching",
+  "stateConnecting": "Connecting…",
+  "stateInitializing": "Initializing…",
+  "stateConnected": "Connected",
+  "stateReconnecting": "Reconnecting (attempt {n})…",
+  "@stateReconnecting": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stateDisconnecting": "Disconnecting…",
+  "stateError": "Error",
+  "monitorTitle": "Monitor",
+  "co2": "CO₂",
+  "temperature": "Temperature",
+  "humidity": "Humidity",
+  "battery": "Battery",
+  "charging": "Charging",
+  "unitPpm": "ppm",
+  "noData": "No data yet",
+  "lastResponse": "Last response: {time}",
+  "@lastResponse": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "secondsAgo": "{n} s ago",
+  "@secondsAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "staleData": "Data is stale — no response from the sensor",
+  "timeSyncSent": "Clock sync sent, not confirmed",
+  "timeSyncConfirmed": "Sensor clock synced (UTC)",
+  "disconnect": "Disconnect",
+  "reconnect": "Reconnect",
+  "co2Good": "Below 800 ppm",
+  "co2Moderate": "800–1200 ppm",
+  "co2High": "Above 1200 ppm — consider ventilating",
+  "historyTitle": "History",
+  "period24h": "24 h",
+  "period7d": "7 days",
+  "period30d": "30 days",
+  "periodAll": "All",
+  "sourceAll": "All sources",
+  "sourceLive": "Live",
+  "sourceHistory": "Sensor memory",
+  "noMeasurements": "No measurements for this period.",
+  "recordsCount": "{n, plural, =0{no records} =1{1 record} other{{n} records}}",
+  "@recordsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadHistory": "Download from sensor",
+  "downloadNeedsConnection": "Connect the sensor to download its memory.",
+  "cancel": "Cancel",
+  "historyRunning": "Downloading: block {blocks}, received {received}",
+  "@historyRunning": {
+    "placeholders": {
+      "blocks": {
+        "type": "int"
+      },
+      "received": {
+        "type": "int"
+      }
+    }
+  },
+  "historyComplete": "Download complete: {received} received, {added} new",
+  "@historyComplete": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "historyIncomplete": "Download incomplete ({reason}): {received} received, {added} new saved",
+  "@historyIncomplete": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "received": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "reasonCancelled": "cancelled",
+  "reasonTimeout": "no response from the sensor",
+  "reasonFailed": "error",
+  "reasonDisconnected": "connection lost",
+  "historyDatesNote": "Records made before the sensor clock was synced may have wrong dates.",
+  "exportCsv": "Export CSV",
+  "exportEmpty": "Nothing to export.",
+  "settingsTitle": "Settings",
+  "language": "Language",
+  "languageSystem": "System",
+  "pollInterval": "Polling interval",
+  "seconds": "{n} s",
+  "@seconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceName": "Sensor name",
+  "deviceNameHint": "Shown instead of the Bluetooth name",
+  "forgetDevice": "Forget sensor",
+  "save": "Save",
+  "localData": "Local data",
+  "localDataCounts": "Live: {live}, sensor memory: {history}",
+  "@localDataCounts": {
+    "placeholders": {
+      "live": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAllData": "Delete all measurements",
+  "deleteConfirmTitle": "Delete all measurements?",
+  "deleteConfirmBody": "All saved measurements will be removed from this device. This cannot be undone.",
+  "delete": "Delete",
+  "diagnostics": "Diagnostics",
+  "rawPackets": "Log raw packets",
+  "rawPacketsHint": "Applies to the next connection",
+  "clear": "Clear",
+  "emptyLog": "Log is empty",
+  "about": "About",
+  "aboutBody": "Unofficial local client for the Honeywell HTRAM-V1-W. The protocol is reverse-engineered; behaviour of a particular firmware is not guaranteed."
+}
