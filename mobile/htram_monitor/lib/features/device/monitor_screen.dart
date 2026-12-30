@@ -6,6 +6,8 @@ import '../../app.dart';
 import '../common.dart';
 import '../levels.dart';
 import '../history/history_screen.dart';
+import '../settings/settings_screen.dart';
+import 'alarm_sound_tile.dart';
 import 'device_controller.dart';
 
 class MonitorScreen extends StatefulWidget {
@@ -53,6 +55,17 @@ class _MonitorScreenState extends State<MonitorScreen> {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => HistoryScreen(deviceId: d.deviceId),
+                  ),
+                ),
+              ),
+              // Открывается поверх монитора: связь с датчиком сохраняется,
+              // иначе настройки самого датчика были бы недоступны.
+              IconButton(
+                tooltip: l.settingsTitle,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
                   ),
                 ),
               ),
@@ -114,6 +127,8 @@ class _MonitorScreenState extends State<MonitorScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              Card(clipBehavior: Clip.antiAlias, child: AlarmSoundTile(d)),
               const SizedBox(height: 16),
               if (d.lastResponseAt != null)
                 Text(
