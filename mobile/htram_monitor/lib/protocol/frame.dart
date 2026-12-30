@@ -59,9 +59,6 @@ class FrameAssembler {
   int droppedBytes = 0;
   int crcErrors = 0;
 
-  /// Какой вариант CRC совпал у последнего принятого кадра (для диагностики).
-  Crc16Variant? lastCrcVariant;
-
   List<Frame> add(List<int> chunk) {
     _buf.addAll(chunk);
     if (_buf.length > maxBuffer) {
@@ -127,18 +124,10 @@ class FrameAssembler {
     if (_buf[total - 1] != Frame.end) return null;
     final pre = _buf.sublist(0, total - 3);
     final got = (_buf[total - 3] << 8) | _buf[total - 2];
-    Crc16Variant? matched;
-    for (final v in Crc16Variant.values) {
-      if (crc16(pre, variant: v) == got) {
-        matched = v;
-        break;
-      }
-    }
-    if (matched == null) {
+    if (crc16(pre) != got) {
       crcErrors++;
       return null;
     }
-    lastCrcVariant = matched;
     return Frame(
       address: _buf[1],
       command: (_buf[4] << 8) | _buf[5],

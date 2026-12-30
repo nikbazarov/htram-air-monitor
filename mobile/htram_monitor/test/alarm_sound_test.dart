@@ -1,80 +1,12 @@
-import 'dart:async';
-import 'dart:typed_data';
-
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:htram_monitor/app.dart';
-import 'package:htram_monitor/ble/htram_transport.dart';
 import 'package:htram_monitor/ble/permissions.dart';
-import 'package:htram_monitor/data/models.dart';
-import 'package:htram_monitor/data/storage.dart';
 import 'package:htram_monitor/features/device/device_controller.dart';
 import 'package:htram_monitor/protocol/htram_protocol.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Имитация датчика: отвечает только на команды звука.
-class FakeLink implements HtramLink {
-  bool sound = true;
-  bool answers = true;
-  bool acceptsWrites = true;
-  final List<int> commands = [];
-  // late: создаются внутри зоны fakeAsync, иначе её часы на них не действуют.
-  late final _messages = StreamController<DeviceMessage>.broadcast();
-  late final _disconnected = Completer<Object?>();
-
-  @override
-  Stream<DeviceMessage> get messages => _messages.stream;
-  @override
-  Stream<({bool outgoing, Uint8List bytes})> get raw => const Stream.empty();
-  @override
-  Future<Object?> get disconnected => _disconnected.future;
-  @override
-  bool get isOpen => !_disconnected.isCompleted;
-
-  void drop() => _disconnected.complete('lost');
-
-  @override
-  Future<void> send(Uint8List packet) async {
-    final f = FrameAssembler().add(packet).single;
-    commands.add(f.command);
-    if (f.command == Cmd.alarmSoundSet && acceptsWrites) {
-      sound = f.body[3] == 1;
-    }
-    if (f.command == Cmd.alarmSoundGet && answers) {
-      _messages.add(AlarmSoundMessage(enabled: sound));
-    }
-  }
-
-  @override
-  Future<void> close() async {
-    if (isOpen) _disconnected.complete(null);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-}
-
-class FakeTransport implements HtramTransport {
-  FakeTransport(this.link);
-  final FakeLink link;
-  @override
-  Future<HtramLink> connect(String deviceId, {Duration? timeout}) async => link;
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-}
-
-class FakeStorage implements Storage {
-  @override
-  Future<void> upsertDevice(String id, String name) async {}
-  @override
-  Future<List<SavedDevice>> devices() async => const [
-    SavedDevice(id: 'id', name: 'HTRAM-1'),
-  ];
-  @override
-  Future<({int live, int history})> counts() async => (live: 0, history: 0);
-  @override
-  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
-}
+import 'fakes.dart';
 
 void main() {
   void run(
@@ -164,6 +96,8 @@ void main() {
       transport: FakeTransport(link),
       permissions: BlePermissions(),
     );
+    tester.view.physicalSize = const Size(1600, 2400);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       HtramApp(
         storage: storage,

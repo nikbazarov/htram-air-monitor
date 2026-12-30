@@ -278,6 +278,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportEmpty => 'Nothing to export.';
 
   @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get zoomOut => 'Zoom out';
+
+  @override
+  String get zoomReset => 'Whole period';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

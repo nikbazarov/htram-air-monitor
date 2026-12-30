@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
+import '../../data/models.dart';
 import '../common.dart';
 import '../levels.dart';
 import '../history/history_screen.dart';
+import '../history/metric.dart';
+import '../history/sparkline.dart';
 import '../settings/settings_screen.dart';
 import 'alarm_sound_tile.dart';
 import 'device_controller.dart';
@@ -19,16 +22,58 @@ class MonitorScreen extends StatefulWidget {
 
 class _MonitorScreenState extends State<MonitorScreen> {
   late final Timer _ticker;
+  List<SeriesPoint> _series = const [];
+  DateTime? _seriesAt;
+  HistoryOutcome? _seriesOutcome;
 
   @override
   void initState() {
     super.initState();
     // Обновление «N с назад» и признака устаревания.
-    _ticker = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => mounted ? setState(() {}) : null,
-    );
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      _refreshSeries();
+    });
   }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refreshSeries();
+  }
+
+  /// Данные мини-графиков: раз в минуту и сразу после загрузки истории.
+  Future<void> _refreshSeries() async {
+    final scope = AppScope.of(context);
+    final id = scope.device.deviceId;
+    final outcome = scope.device.history?.outcome;
+    final now = DateTime.now();
+    final loaded = _seriesAt;
+    if (id == null ||
+        (loaded != null &&
+            now.difference(loaded) < const Duration(minutes: 1) &&
+            (outcome == _seriesOutcome || outcome == HistoryOutcome.running))) {
+      return;
+    }
+    _seriesAt = now;
+    _seriesOutcome = outcome;
+    final points = await scope.storage.series(
+      deviceId: id,
+      fromUtc: now.toUtc().subtract(Sparkline.period),
+      bucket: Sparkline.bucket,
+    );
+    if (mounted) setState(() => _series = points);
+  }
+
+  void _openHistory(Metric metric) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => HistoryScreen(
+        deviceId: AppScope.of(context).device.deviceId,
+        metric: metric,
+      ),
+    ),
+  );
 
   @override
   void dispose() {
@@ -52,11 +97,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
               IconButton(
                 tooltip: l.historyTitle,
                 icon: const Icon(Icons.show_chart),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => HistoryScreen(deviceId: d.deviceId),
-                  ),
-                ),
+                onPressed: () => _openHistory(Metric.co2),
               ),
               // Открывается поверх монитора: связь с датчиком сохраняется,
               // иначе настройки самого датчика были бы недоступны.
@@ -93,34 +134,47 @@ class _MonitorScreenState extends State<MonitorScreen> {
                 opacity: stale && m != null ? 0.55 : 1,
                 child: Column(
                   children: [
-                    _Co2Card(co2: m?.co2),
+                    _Co2Card(
+                      co2: m?.co2,
+                      series: _series,
+                      onTap: () => _openHistory(Metric.co2),
+                    ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ValueCard(
-                            icon: Icons.thermostat,
-                            label: l.temperature,
-                            value: m?.temperature.toString(),
-                            unit: '°C',
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _ValueCard(
+                              metric: Metric.temperature,
+                              series: _series,
+                              onTap: () => _openHistory(Metric.temperature),
+                              icon: Icons.thermostat,
+                              label: l.temperature,
+                              value: m?.temperature.toString(),
+                              unit: '°C',
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _ValueCard(
-                            icon: Icons.water_drop_outlined,
-                            label: l.humidity,
-                            value: m?.humidity.toString(),
-                            unit: '%',
-                            accent: m == null
-                                ? null
-                                : humidityColor(humidityLevel(m.humidity)),
-                            caption: m == null
-                                ? null
-                                : humidityText(l, humidityLevel(m.humidity)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _ValueCard(
+                              metric: Metric.humidity,
+                              series: _series,
+                              onTap: () => _openHistory(Metric.humidity),
+                              icon: Icons.water_drop_outlined,
+                              label: l.humidity,
+                              value: m?.humidity.toString(),
+                              unit: '%',
+                              accent: m == null
+                                  ? null
+                                  : humidityColor(humidityLevel(m.humidity)),
+                              caption: m == null
+                                  ? null
+                                  : humidityText(l, humidityLevel(m.humidity)),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _BatteryCard(level: m?.battery, charging: m?.charging),
@@ -203,8 +257,14 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _Co2Card extends StatelessWidget {
-  const _Co2Card({required this.co2});
+  const _Co2Card({
+    required this.co2,
+    required this.series,
+    required this.onTap,
+  });
   final int? co2;
+  final List<SeriesPoint> series;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -218,38 +278,47 @@ class _Co2Card extends StatelessWidget {
       _ => (cs.error, l.co2High),
     };
     return Card(
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border(left: BorderSide(color: c, width: 6)),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.air),
-                const SizedBox(width: 8),
-                Text(l.co2, style: Theme.of(context).textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  co2?.toString() ?? '—',
-                  style: Theme.of(context).textTheme.displayLarge
-                      ?.copyWith(fontWeight: FontWeight.w300),
-                ),
-                const SizedBox(width: 8),
-                Text(l.unitPpm, style: Theme.of(context).textTheme.titleLarge),
-              ],
-            ),
-            Text(label, style: TextStyle(color: c)),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border(left: BorderSide(color: c, width: 6)),
+          ),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.air),
+                  const SizedBox(width: 8),
+                  Text(l.co2, style: Theme.of(context).textTheme.titleMedium),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    co2?.toString() ?? '—',
+                    style: Theme.of(context).textTheme.displayLarge
+                        ?.copyWith(fontWeight: FontWeight.w300),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    l.unitPpm,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ],
+              ),
+              Text(label, style: TextStyle(color: c)),
+              const SizedBox(height: 12),
+              Sparkline(points: series, metric: Metric.co2, height: 56),
+            ],
+          ),
         ),
       ),
     );
@@ -258,6 +327,9 @@ class _Co2Card extends StatelessWidget {
 
 class _ValueCard extends StatelessWidget {
   const _ValueCard({
+    required this.metric,
+    required this.series,
+    required this.onTap,
     required this.icon,
     required this.label,
     required this.value,
@@ -266,6 +338,9 @@ class _ValueCard extends StatelessWidget {
     this.caption,
   });
 
+  final Metric metric;
+  final List<SeriesPoint> series;
+  final VoidCallback onTap;
   final IconData icon;
   final String label;
   final String? value;
@@ -277,44 +352,52 @@ class _ValueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    child: Container(
-      decoration: accent == null
-          ? null
-          : BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border(left: BorderSide(color: accent!, width: 6)),
-            ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: 6),
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value ?? '—',
-                style: Theme.of(context).textTheme.displaySmall,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: accent == null
+            ? null
+            : BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border(left: BorderSide(color: accent!, width: 6)),
               ),
-              const SizedBox(width: 4),
-              Text(unit),
-            ],
-          ),
-          if (caption != null)
-            Text(
-              caption!,
-              style: TextStyle(color: accent),
-              overflow: TextOverflow.ellipsis,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(width: 6),
+                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              ],
             ),
-        ],
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value ?? '—',
+                  style: Theme.of(context).textTheme.displaySmall,
+                ),
+                const SizedBox(width: 4),
+                Text(unit),
+              ],
+            ),
+            if (caption != null)
+              Text(
+                caption!,
+                style: TextStyle(color: accent),
+                overflow: TextOverflow.ellipsis,
+              ),
+            // Графики соседних карточек стоят на одной линии.
+            const Spacer(),
+            const SizedBox(height: 12),
+            Sparkline(points: series, metric: metric),
+          ],
+        ),
       ),
     ),
   );

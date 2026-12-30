@@ -560,6 +560,24 @@ abstract class AppLocalizations {
   /// **'Nothing to export.'**
   String get exportEmpty;
 
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOut;
+
+  /// No description provided for @zoomReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole period'**
+  String get zoomReset;
+
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:

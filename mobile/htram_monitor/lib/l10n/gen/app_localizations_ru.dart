@@ -280,6 +280,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exportEmpty => 'Нечего экспортировать.';
 
   @override
+  String get zoomIn => 'Увеличить';
+
+  @override
+  String get zoomOut => 'Уменьшить';
+
+  @override
+  String get zoomReset => 'Весь период';
+
+  @override
   String get settingsTitle => 'Настройки';
 
   @override

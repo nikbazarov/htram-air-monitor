@@ -7,15 +7,11 @@ List<int> hex(String s) => [
   for (final p in s.trim().split(RegExp(r'\s+'))) int.parse(p, radix: 16),
 ];
 
-/// Кадр ответа с заданным вариантом CRC (для имитации устройства).
-Uint8List response(
-  int cmd,
-  List<int> body, {
-  Crc16Variant crc = Crc16Variant.legacy,
-}) {
+/// Кадр ответа (для имитации устройства).
+Uint8List response(int cmd, List<int> body) {
   final len = 2 + body.length + 3;
   final pre = [0x7B, 0x41, len >> 8, len & 0xFF, cmd >> 8, cmd & 0xFF, ...body];
-  final c = crc16(pre, variant: crc);
+  final c = crc16(pre);
   return Uint8List.fromList([...pre, c >> 8, c & 0xFF, 0x7D]);
 }
 
@@ -25,21 +21,19 @@ void main() {
       expect(Commands.realtime(), hex('7b 41 00 07 40 44 02 00 fc 3e 7d'));
     });
 
-    test('стандартная таблица совпадает с CRC-16/BUYPASS', () {
-      // Контрольное значение CRC-16/BUYPASS для "123456789".
-      expect(
-        crc16('123456789'.codeUnits, variant: Crc16Variant.standard),
-        0xFEE8,
-      );
+    test('контрольное значение CRC-16/BUYPASS', () {
+      expect(crc16('123456789'.codeUnits), 0xFEE8);
     });
 
-    test('legacy и standard различаются только на индексах 68–71', () {
-      expect(
-        crc16([0x44]),
-        isNot(crc16([0x44], variant: Crc16Variant.standard)),
-      );
-      expect(crc16([0x10]), crc16([0x10], variant: Crc16Variant.standard));
-    });
+    test(
+      'чтение истории с адреса 0x201C00 (датчик отверг таблицу из веба)',
+      () {
+        expect(
+          Commands.historyBlock([0x00, 0x20, 0x1C, 0x00]),
+          hex('7b 41 00 0a 20 93 01 00 20 1c 00 1c cd 7d'),
+        );
+      },
+    );
   });
 
   group('commands', () {
@@ -51,10 +45,7 @@ void main() {
     });
 
     test('звук тревоги: чтение, включение, выключение', () {
-      expect(
-        Commands.alarmSoundGet(),
-        hex('7b 41 00 07 26 23 01 00 09 c0 7d'),
-      );
+      expect(Commands.alarmSoundGet(), hex('7b 41 00 07 26 23 01 00 09 c0 7d'));
       expect(
         Commands.alarmSoundSet(true),
         hex('7b 41 00 09 26 43 01 00 00 01 2b 66 7d'),
@@ -110,19 +101,6 @@ void main() {
       final out = a.add([...bad, ...live]);
       expect(out, hasLength(1));
       expect(a.crcErrors, greaterThan(0));
-    });
-
-    test('стандартный вариант CRC тоже принимается', () {
-      // Тело подобрано так, чтобы legacy и standard давали разный CRC.
-      final body = [0x00, 0x02, 0x58, 0x13, 0x28, 0x04, 0x01];
-      final std = response(0x4144, body, crc: Crc16Variant.standard);
-      final leg = response(0x4144, body);
-      final a = FrameAssembler();
-      expect(a.add(std), hasLength(1));
-      if (std[std.length - 3] != leg[leg.length - 3] ||
-          std[std.length - 2] != leg[leg.length - 2]) {
-        expect(a.lastCrcVariant, Crc16Variant.standard);
-      }
     });
 
     test('короткий кадр ждёт продолжения', () {

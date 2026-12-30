@@ -70,6 +70,13 @@ class Storage {
     return Storage._(db);
   }
 
+  /// Ключ настройки: место в памяти датчика, до которого она прочитана.
+  static const historyPositionKey = 'history_pos_';
+
+  /// То же условие, что [Measurement.isPlausible].
+  static const _plausible =
+      '(co2 > 0 AND co2 < 60000 AND temperature > -100 AND humidity <= 100)';
+
   static const _uniqueIndex =
       'CREATE UNIQUE INDEX ux_measurements '
       'ON measurements(device_id, source, device_ts)';
@@ -155,7 +162,7 @@ class Storage {
     DateTime? toUtc,
     MeasurementSource? source,
   }) async {
-    final where = <String>[];
+    final where = <String>[_plausible];
     final args = <Object?>[];
     if (deviceId != null) {
       where.add('device_id = ?');
@@ -175,11 +182,40 @@ class Storage {
     }
     final rows = await _db.query(
       'measurements',
-      where: where.isEmpty ? null : where.join(' AND '),
+      where: where.join(' AND '),
       whereArgs: args,
       orderBy: 'ts ASC',
     );
     return rows.map(Measurement.fromRow).toList();
+  }
+
+  /// Средние значения по корзинам [bucket] начиная с [fromUtc].
+  Future<List<SeriesPoint>> series({
+    required String deviceId,
+    required DateTime fromUtc,
+    required Duration bucket,
+  }) async {
+    final rows = await _db.rawQuery(
+      'SELECT AVG(ts) AS t, AVG(co2) AS c, AVG(temperature) AS d, '
+      'AVG(humidity) AS h FROM measurements '
+      'WHERE device_id = ? AND ts >= ? AND ts <= ? AND $_plausible '
+      'GROUP BY ts / ? ORDER BY t',
+      [
+        deviceId,
+        fromUtc.millisecondsSinceEpoch,
+        DateTime.now().millisecondsSinceEpoch,
+        bucket.inMilliseconds,
+      ],
+    );
+    return [
+      for (final r in rows)
+        SeriesPoint(
+          r['t']! as double,
+          r['c']! as double,
+          r['d']! as double,
+          r['h']! as double,
+        ),
+    ];
   }
 
   Future<({int live, int history})> counts() async {
@@ -194,7 +230,16 @@ class Storage {
     return (live: live, history: history);
   }
 
-  Future<void> deleteAllMeasurements() => _db.delete('measurements');
+  /// Вместе с измерениями забывает и место, до которого прочитана память
+  /// датчика, иначе удалённое нельзя было бы загрузить снова.
+  Future<void> deleteAllMeasurements() => _db.transaction((txn) async {
+    await txn.delete('measurements');
+    await txn.delete(
+      'settings',
+      where: 'key LIKE ?',
+      whereArgs: ['$historyPositionKey%'],
+    );
+  });
 
   // ---- devices ----
 

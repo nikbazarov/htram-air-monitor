@@ -32,6 +32,11 @@ class Measurement {
   /// Дата пересчитана из сдвига часов датчика (приблизительно).
   final bool timeRestored;
 
+  /// Пока датчик прогревается, он отдаёт служебные значения
+  /// (65534 ppm, −127 °C, 254 %) — это не измерения.
+  bool get isPlausible =>
+      co2 > 0 && co2 < 60000 && temperature > -100 && humidity <= 100;
+
   Map<String, Object?> toRow() => {
     'device_id': deviceId,
     'ts': timeUtc.millisecondsSinceEpoch,
@@ -57,6 +62,15 @@ class Measurement {
     deviceTs: r['device_ts'] as int?,
     timeRestored: r['time_restored'] == 1,
   );
+}
+
+/// Усреднённая точка для мини-графиков.
+class SeriesPoint {
+  const SeriesPoint(this.ms, this.co2, this.temperature, this.humidity);
+  final double ms;
+  final double co2;
+  final double temperature;
+  final double humidity;
 }
 
 class SavedDevice {

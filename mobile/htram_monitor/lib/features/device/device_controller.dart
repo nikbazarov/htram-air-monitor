@@ -100,7 +100,7 @@ class DeviceController extends ChangeNotifier {
   final BlePermissions permissions;
 
   static const scanTimeout = Duration(seconds: 15);
-  static const historyBlockTimeout = Duration(seconds: 8);
+  static const historyBlockTimeout = Duration(seconds: 3);
   static const alarmSoundTimeout = Duration(seconds: 3);
   static const List<Duration> reconnectDelays = [
     Duration(seconds: 3),
@@ -166,6 +166,7 @@ class DeviceController extends ChangeNotifier {
   bool _historyCancel = false;
   Completer<HistoryBlockMessage>? _pendingBlock;
   Completer<bool>? _pendingAlarmSound;
+  Completer<void>? _pendingLive;
   bool _disposed = false;
 
   Future<void> init() async {
@@ -330,7 +331,7 @@ class DeviceController extends ChangeNotifier {
       reconnectAttempt = 0;
       _notify();
       _startPolling();
-      unawaited(refreshAlarmSound());
+      unawaited(_afterConnect(link));
       return true;
     } on IncompatibleDeviceException catch (e) {
       _log('incompatible: ${e.detail}');
@@ -451,7 +452,10 @@ class DeviceController extends ChangeNotifier {
       case RealtimeMessage():
         final now = DateTime.now();
         lastResponseAt = now;
-        latest = Measurement(
+        final p = _pendingLive;
+        _pendingLive = null;
+        if (p != null && !p.isCompleted) p.complete();
+        final measured = Measurement(
           deviceId: deviceId!,
           timeUtc: now.toUtc(),
           source: MeasurementSource.live,
@@ -461,7 +465,12 @@ class DeviceController extends ChangeNotifier {
           battery: m.battery,
           charging: m.charging,
         );
-        storage.insertLive(latest!);
+        if (measured.isPlausible) {
+          latest = measured;
+          storage.insertLive(measured);
+        } else {
+          _log('sensor is warming up, reading skipped');
+        }
         _notify();
       case BleModeAckMessage():
         _log('ble mode ack');
@@ -549,6 +558,19 @@ class DeviceController extends ChangeNotifier {
 
   // ---- история ----
 
+  /// Настройка звука, затем — если память датчика уже загружали — записи,
+  /// появившиеся с прошлого раза. Первая, долгая загрузка — только вручную.
+  Future<void> _afterConnect(HtramLink link) async {
+    await refreshAlarmSound();
+    if (!identical(_link, link) || !isConnected) return;
+    if (await storage.getSetting(_historyPositionKey) == null) return;
+    if (identical(_link, link)) await downloadHistory();
+  }
+
+  String get _historyPositionKey => '${Storage.historyPositionKey}$deviceId';
+
+  /// Читает память датчика — кольцо блоков по 16 записей. Конец данных —
+  /// пустой блок. Молчание датчика — ошибка, а не конец.
   Future<void> downloadHistory() async {
     final link = _link;
     if (link == null || !isConnected || (history?.isRunning ?? false)) return;
@@ -571,9 +593,19 @@ class DeviceController extends ChangeNotifier {
     progress(HistoryOutcome.running);
     _log('history start');
     var address = List<int>.of(historyStartAddress);
+    // Продолжение с последнего прочитанного блока: «адрес:первая метка».
+    final positionKey = _historyPositionKey;
+    int? resumeTs;
+    var lastPoll = DateTime.now();
     final seen = <String>{};
     var outcome = HistoryOutcome.failed;
     try {
+      final saved = (await storage.getSetting(positionKey))?.split(':');
+      if (saved != null && saved.length == 2) {
+        final a = int.parse(saved[0]);
+        address = [a >> 24 & 0xFF, a >> 16 & 0xFF, a >> 8 & 0xFF, a & 0xFF];
+        resumeTs = int.parse(saved[1]);
+      }
       while (true) {
         if (_historyCancel) {
           outcome = HistoryOutcome.cancelled;
@@ -591,15 +623,6 @@ class DeviceController extends ChangeNotifier {
             outcome = HistoryOutcome.cancelled;
           } else if (!link.isOpen) {
             outcome = HistoryOutcome.disconnected;
-          } else if (blocks > 0) {
-            // Наблюдение на реальном датчике: блока `FF FF FF FF` нет, на
-            // адрес после последнего записанного блока датчик не отвечает.
-            // Молчание после повторного запроса считаем концом данных.
-            _log(
-              'history: no reply for ${_hex(Uint8List.fromList(address))} '
-              'after retry — end of data',
-            );
-            outcome = HistoryOutcome.complete;
           } else {
             outcome = HistoryOutcome.timeout;
           }
@@ -607,6 +630,20 @@ class DeviceController extends ChangeNotifier {
         }
         if (_historyCancel) {
           outcome = HistoryOutcome.cancelled;
+          break;
+        }
+        if (resumeTs != null) {
+          final same = block.records.firstOrNull?.timestamp == resumeTs;
+          resumeTs = null;
+          if (!same) {
+            _log('history: memory changed, reading from the start');
+            address = List<int>.of(historyStartAddress);
+            continue;
+          }
+        }
+        final isPointer = listEquals(address, historyStartAddress);
+        if (block.records.isEmpty && (!isPointer || block.isLast)) {
+          outcome = HistoryOutcome.complete;
           break;
         }
         blocks++;
@@ -624,19 +661,35 @@ class DeviceController extends ChangeNotifier {
               deviceTs: r.timestamp,
             ),
         ]);
-        progress(HistoryOutcome.running);
-        if (block.isLast) {
+        // Запоминаем место только на записях с верными часами: датам до
+        // синхронизации нужен следующий за ними скачок времени.
+        if (block.records.isNotEmpty &&
+            block.records.last.timestamp >= unsyncedBefore) {
+          final a = address.fold(0, (v, b) => v << 8 | b);
+          await storage.setSetting(
+            positionKey,
+            '$a:${block.records.first.timestamp}',
+          );
+        }
+        if (blocks == 1 || blocks % 10 == 0) progress(HistoryOutcome.running);
+        final key = _hex(Uint8List.fromList(block.nextAddress));
+        if (block.isLast || !seen.add(key)) {
+          // Кольцо прочитано целиком.
           outcome = HistoryOutcome.complete;
           break;
         }
-        final key = _hex(Uint8List.fromList(block.nextAddress));
-        if (!seen.add(key)) {
-          _log('history: address loop at $key');
-          outcome = HistoryOutcome.failed;
-          break;
-        }
         address = block.nextAddress;
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        // Показания на экране не должны замирать на время загрузки.
+        if (DateTime.now().difference(lastPoll) >= pollInterval) {
+          lastPoll = DateTime.now();
+          final live = Completer<void>();
+          _pendingLive = live;
+          await link.send(Commands.realtime());
+          await live.future.timeout(
+            const Duration(seconds: 1),
+            onTimeout: () {},
+          );
+        }
       }
     } catch (e) {
       _log('history error: $e');
