@@ -50,6 +50,21 @@ void main() {
       expect(p.last, 0x7D);
     });
 
+    test('звук тревоги: чтение, включение, выключение', () {
+      expect(
+        Commands.alarmSoundGet(),
+        hex('7b 41 00 07 26 23 01 00 09 c0 7d'),
+      );
+      expect(
+        Commands.alarmSoundSet(true),
+        hex('7b 41 00 09 26 43 01 00 00 01 2b 66 7d'),
+      );
+      expect(
+        Commands.alarmSoundSet(false),
+        hex('7b 41 00 09 26 43 01 00 00 00 ab 63 7d'),
+      );
+    });
+
     test('historyBlock требует 4 байта адреса', () {
       expect(() => Commands.historyBlock([1, 2]), throwsArgumentError);
       expect(Commands.historyBlock(historyStartAddress).sublist(4, 11), [
@@ -234,6 +249,16 @@ void main() {
       expect(m.records, hasLength(1));
       expect(m.skippedRecords, 1);
       expect(m.trailingBytes, 3);
+    });
+
+    test('звук тревоги: состояние, подтверждение, неверное тело', () {
+      final on = dec(response(0x2723, [1, 0, 0, 1])) as AlarmSoundMessage;
+      final off = dec(response(0x2723, [1, 0, 0, 0])) as AlarmSoundMessage;
+      expect(on.enabled, isTrue);
+      expect(off.enabled, isFalse);
+      expect(dec(response(0x2743, [1])), isA<AlarmSoundSetAckMessage>());
+      expect(dec(response(0x2723, [1, 0, 0])), isA<MalformedMessage>());
+      expect(dec(response(0x2723, [1, 0, 0, 7])), isA<MalformedMessage>());
     });
 
     test('подтверждение времени и неизвестный код', () {

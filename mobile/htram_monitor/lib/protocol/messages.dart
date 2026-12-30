@@ -9,11 +9,17 @@ abstract final class Cmd {
   static const int realtime = 0x4044;
   static const int history = 0x2093;
 
+  /// Звук тревоги (пищалка): чтение и запись.
+  static const int alarmSoundGet = 0x2623;
+  static const int alarmSoundSet = 0x2643;
+
   /// Ответ = код команды + 0x0100 (наблюдалось на реальном датчике).
   static const int changeBleModeAck = 0x7558;
   static const int timeSyncAck = 0x2342;
   static const int realtimeResponse = 0x4144;
   static const int historyResponse = 0x2193;
+  static const int alarmSoundResponse = 0x2723;
+  static const int alarmSoundSetAck = 0x2743;
 }
 
 /// Адрес, с которого начинается чтение истории, и признак последнего блока.
@@ -37,6 +43,16 @@ abstract final class Commands {
       body: [0x01, u.year % 100, u.month, u.day, u.hour, u.minute, u.second],
     ).encode();
   }
+
+  /// Запрос состояния звука тревоги.
+  static Uint8List alarmSoundGet() =>
+      Frame(command: Cmd.alarmSoundGet, body: const [0x01, 0x00]).encode();
+
+  /// Включает или выключает звук тревоги. Датчик хранит настройку сам.
+  static Uint8List alarmSoundSet(bool enabled) => Frame(
+    command: Cmd.alarmSoundSet,
+    body: [0x01, 0x00, 0x00, enabled ? 0x01 : 0x00],
+  ).encode();
 
   static Uint8List historyBlock(List<int> address) {
     if (address.length != 4) {
@@ -96,6 +112,13 @@ sealed class DeviceMessage {
           skippedRecords: skipped,
           trailingBytes: payload.length % 8,
         );
+      case Cmd.alarmSoundResponse:
+        // Тело: 01 00 00 SS, SS = 1 — звук включён, 0 — выключен.
+        if (b.length < 4) return MalformedMessage(f, 'alarm sound body < 4');
+        if (b[3] > 1) return MalformedMessage(f, 'alarm sound value ${b[3]}');
+        return AlarmSoundMessage(enabled: b[3] == 1);
+      case Cmd.alarmSoundSetAck:
+        return const AlarmSoundSetAckMessage();
       case Cmd.timeSyncAck:
         return const TimeSyncAckMessage();
       case Cmd.changeBleModeAck:
@@ -166,6 +189,15 @@ class BleModeAckMessage extends DeviceMessage {
 
 class TimeSyncAckMessage extends DeviceMessage {
   const TimeSyncAckMessage();
+}
+
+class AlarmSoundMessage extends DeviceMessage {
+  const AlarmSoundMessage({required this.enabled});
+  final bool enabled;
+}
+
+class AlarmSoundSetAckMessage extends DeviceMessage {
+  const AlarmSoundSetAckMessage();
 }
 
 class UnknownMessage extends DeviceMessage {

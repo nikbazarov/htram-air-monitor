@@ -164,6 +164,13 @@
       }
     }
   },
+  "sensorSettings": "Sensor settings",
+  "alarmSound": "Alarm sound",
+  "alarmSoundHint": "The sensor beeps when CO₂ is above its alarm threshold. The setting is stored in the sensor.",
+  "alarmSoundNeedsConnection": "Connect the sensor to change this setting.",
+  "alarmSoundReading": "Reading from the sensor…",
+  "alarmSoundUnknown": "The sensor did not report its state.",
+  "alarmSoundFailed": "The sensor did not confirm the change.",
   "deviceName": "Sensor name",
   "deviceNameHint": "Shown instead of the Bluetooth name",
   "forgetDevice": "Forget sensor",

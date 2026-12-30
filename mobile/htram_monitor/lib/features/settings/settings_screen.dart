@@ -4,6 +4,7 @@ import '../../app.dart';
 import '../../data/models.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../common.dart';
+import '../device/device_controller.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -140,6 +141,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     v == null ? null : d.setPollInterval(Duration(seconds: v)),
               ),
             ),
+            const Divider(),
+            _Header(l.sensorSettings),
+            _AlarmSoundTile(d),
             if (_devices.isNotEmpty) ...[
               const Divider(),
               _Header(l.savedDevices),
@@ -229,6 +233,59 @@ class _Header extends StatelessWidget {
           ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
+}
+
+/// Звук тревоги: показывает состояние, прочитанное из датчика.
+class _AlarmSoundTile extends StatelessWidget {
+  const _AlarmSoundTile(this.device);
+  final DeviceController device;
+
+  Future<void> _set(BuildContext context, bool enabled) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = context.l10n.alarmSoundFailed;
+    if (!await device.setAlarmSound(enabled)) {
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final d = device;
+    final sound = d.alarmSound;
+    final icon = Icon(
+      sound == false
+          ? Icons.notifications_off_outlined
+          : Icons.notifications_active_outlined,
+    );
+    if (sound == null) {
+      return ListTile(
+        leading: icon,
+        title: Text(l.alarmSound),
+        subtitle: Text(
+          !d.isConnected
+              ? l.alarmSoundNeedsConnection
+              : d.alarmSoundBusy
+              ? l.alarmSoundReading
+              : l.alarmSoundUnknown,
+        ),
+        trailing: d.isConnected
+            ? IconButton(
+                tooltip: l.retry,
+                icon: const Icon(Icons.refresh),
+                onPressed: d.canChangeAlarmSound ? d.refreshAlarmSound : null,
+              )
+            : null,
+      );
+    }
+    return SwitchListTile(
+      secondary: icon,
+      title: Text(l.alarmSound),
+      subtitle: Text(l.alarmSoundHint),
+      value: sound,
+      onChanged: d.canChangeAlarmSound ? (v) => _set(context, v) : null,
+    );
+  }
 }
 
 class _DiagnosticsScreen extends StatelessWidget {

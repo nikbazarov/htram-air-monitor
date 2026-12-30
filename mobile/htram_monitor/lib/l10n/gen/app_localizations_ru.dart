@@ -297,6 +297,29 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get sensorSettings => 'Настройки датчика';
+
+  @override
+  String get alarmSound => 'Звук тревоги';
+
+  @override
+  String get alarmSoundHint =>
+      'Датчик пищит, когда CO₂ выше порога тревоги. Настройка хранится в самом датчике.';
+
+  @override
+  String get alarmSoundNeedsConnection =>
+      'Подключите датчик, чтобы изменить настройку.';
+
+  @override
+  String get alarmSoundReading => 'Чтение из датчика…';
+
+  @override
+  String get alarmSoundUnknown => 'Датчик не сообщил состояние.';
+
+  @override
+  String get alarmSoundFailed => 'Датчик не подтвердил изменение.';
+
+  @override
   String get deviceName => 'Имя датчика';
 
   @override

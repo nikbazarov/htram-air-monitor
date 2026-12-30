@@ -101,6 +101,7 @@ class DeviceController extends ChangeNotifier {
 
   static const scanTimeout = Duration(seconds: 15);
   static const historyBlockTimeout = Duration(seconds: 8);
+  static const alarmSoundTimeout = Duration(seconds: 3);
   static const List<Duration> reconnectDelays = [
     Duration(seconds: 3),
     Duration(seconds: 10),
@@ -130,6 +131,12 @@ class DeviceController extends ChangeNotifier {
   HistoryProgress? history;
   Duration pollInterval = const Duration(seconds: 5);
 
+  /// Звук тревоги по последнему ответу датчика; null — состояние неизвестно.
+  bool? alarmSound;
+
+  /// Идёт чтение или запись настройки звука.
+  bool alarmSoundBusy = false;
+
   bool rawDiagnostics = false;
   final Queue<DiagnosticEntry> _diag = Queue();
   List<DiagnosticEntry> get diagnostics => _diag.toList().reversed.toList();
@@ -158,6 +165,7 @@ class DeviceController extends ChangeNotifier {
   bool _userDisconnect = false;
   bool _historyCancel = false;
   Completer<HistoryBlockMessage>? _pendingBlock;
+  Completer<bool>? _pendingAlarmSound;
   bool _disposed = false;
 
   Future<void> init() async {
@@ -322,6 +330,7 @@ class DeviceController extends ChangeNotifier {
       reconnectAttempt = 0;
       _notify();
       _startPolling();
+      unawaited(refreshAlarmSound());
       return true;
     } on IncompatibleDeviceException catch (e) {
       _log('incompatible: ${e.detail}');
@@ -385,6 +394,13 @@ class DeviceController extends ChangeNotifier {
   }
 
   Future<void> _teardownLink() async {
+    // До первого await: ожидающая операция должна прерваться сразу.
+    alarmSound = null;
+    final p = _pendingAlarmSound;
+    _pendingAlarmSound = null;
+    if (p != null && !p.isCompleted) {
+      p.completeError(StateError('disconnected'));
+    }
     _pollTimer?.cancel();
     _pollTimer = null;
     await _msgSub?.cancel();
@@ -457,10 +473,77 @@ class DeviceController extends ChangeNotifier {
         final p = _pendingBlock;
         _pendingBlock = null;
         if (p != null && !p.isCompleted) p.complete(m);
+      case AlarmSoundMessage(:final enabled):
+        _log('alarm sound: ${enabled ? 'on' : 'off'}');
+        alarmSound = enabled;
+        final p = _pendingAlarmSound;
+        _pendingAlarmSound = null;
+        if (p != null && !p.isCompleted) p.complete(enabled);
+        _notify();
+      case AlarmSoundSetAckMessage():
+        _log('alarm sound set ack');
       case MalformedMessage(:final frame, :final reason):
         _log('malformed ${frame.command.toRadixString(16)}: $reason');
       case UnknownMessage(:final frame):
         _log('unknown response ${frame.command.toRadixString(16)}');
+    }
+  }
+
+  // ---- звук тревоги ----
+
+  /// Настройку звука можно читать и менять: есть связь, нет другой операции.
+  bool get canChangeAlarmSound =>
+      isConnected && !alarmSoundBusy && !(history?.isRunning ?? false);
+
+  /// Читает состояние звука. Возвращает false, если датчик не ответил.
+  Future<bool> refreshAlarmSound() => _alarmSoundOperation((link) async {
+    await _readAlarmSound(link);
+    return true;
+  });
+
+  /// Меняет звук и перечитывает состояние. Возвращает true, только если
+  /// датчик подтвердил новое значение.
+  Future<bool> setAlarmSound(bool enabled) =>
+      _alarmSoundOperation((link) async {
+        await link.send(Commands.alarmSoundSet(enabled));
+        _log('cmd 2643 sent: ${enabled ? 'on' : 'off'}');
+        return await _readAlarmSound(link) == enabled;
+      });
+
+  Future<bool> _alarmSoundOperation(
+    Future<bool> Function(HtramLink link) body,
+  ) async {
+    final link = _link;
+    if (link == null || !canChangeAlarmSound) return false;
+    alarmSoundBusy = true;
+    _notify();
+    try {
+      return await body(link);
+    } catch (e) {
+      _log('alarm sound failed: $e');
+      // Прежнее значение после неподтверждённой записи недостоверно.
+      if (identical(_link, link)) alarmSound = null;
+      return false;
+    } finally {
+      alarmSoundBusy = false;
+      _notify();
+    }
+  }
+
+  /// Запрашивает состояние; при молчании повторяет запрос один раз.
+  Future<bool> _readAlarmSound(HtramLink link) async {
+    for (var attempt = 0; ; attempt++) {
+      final c = Completer<bool>();
+      _pendingAlarmSound = c;
+      // Связь может оборваться ещё во время send, до ожидания ответа.
+      c.future.ignore();
+      await link.send(Commands.alarmSoundGet());
+      try {
+        return await c.future.timeout(alarmSoundTimeout);
+      } on TimeoutException {
+        if (attempt >= 1 || !link.isOpen) rethrow;
+        _log('alarm sound: retry');
+      }
     }
   }
 

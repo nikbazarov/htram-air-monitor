@@ -590,6 +590,48 @@ abstract class AppLocalizations {
   /// **'{n} s'**
   String seconds(int n);
 
+  /// No description provided for @sensorSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor settings'**
+  String get sensorSettings;
+
+  /// No description provided for @alarmSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm sound'**
+  String get alarmSound;
+
+  /// No description provided for @alarmSoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor beeps when CO₂ is above its alarm threshold. The setting is stored in the sensor.'**
+  String get alarmSoundHint;
+
+  /// No description provided for @alarmSoundNeedsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the sensor to change this setting.'**
+  String get alarmSoundNeedsConnection;
+
+  /// No description provided for @alarmSoundReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading from the sensor…'**
+  String get alarmSoundReading;
+
+  /// No description provided for @alarmSoundUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor did not report its state.'**
+  String get alarmSoundUnknown;
+
+  /// No description provided for @alarmSoundFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor did not confirm the change.'**
+  String get alarmSoundFailed;
+
   /// No description provided for @deviceName.
   ///
   /// In en, this message translates to:

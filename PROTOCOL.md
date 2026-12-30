@@ -65,7 +65,7 @@ These commands relate to the gas sensors and calibration.
 
 | Command Name | Hex Bytes | Description |
 | :--- | :--- | :--- |
-| `SENSOR_BUMP_INTERVAL_GET` | `26 23` | Read the interval for bump testing. |
+| `SENSOR_BUMP_INTERVAL_GET` | `26 23` | Name from the app source. On the HTRAM-V1-W this command reads the alarm sound state, see below. |
 | `SENSOR_BUMP_DATA_GET` | `40 57` | Retrieve data from the last bump test. |
 | `SENSOR_CALIBRATION_GET` | `40 55` | Read calibration data/status. |
 | `SENSOR_MULTI_CALIBRATION_SET`| `22 68` | Perform multi-point calibration. |
@@ -100,6 +100,15 @@ For industrial models with built-in cellular backhaul.
 | :--- | :--- | :--- |
 | `NBIOT_BASIC_INFO_GET` | `20 A3` | Read IMEI/IMSI/Signal Strength. |
 | `NBIOT_CONFIG_INFO_SET` | `22 A8` | Configure APN and cellular settings. |
+
+### 🔔 Alarm Sound (HTRAM-V1-W)
+Found by other projects ([issue #2](https://github.com/noname122021/honeywell-htram-v1w-ble-monitor/issues/2), [htram-fw](https://github.com/YoYoZ/htram-fw/blob/HEAD/docs/PROTOCOL.md)). Read, off and on were confirmed on a real HTRAM-V1-W (2026-12-30).
+
+| Action | Full packet | Reply |
+| :--- | :--- | :--- |
+| Read state | `7b 41 00 07 26 23 01 00 09 c0 7d` | `27 23`, body `01 00 00 SS` (`SS`: 1 = on, 0 = off) |
+| Sound on | `7b 41 00 09 26 43 01 00 00 01 2b 66 7d` | `27 43`, body `01` |
+| Sound off | `7b 41 00 09 26 43 01 00 00 00 ab 63 7d` | `27 43`, body `01` |
 
 ### ⚙️ System Settings
 | Command Name | Hex Bytes | Description |

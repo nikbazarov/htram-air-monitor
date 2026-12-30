@@ -295,6 +295,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sensorSettings => 'Sensor settings';
+
+  @override
+  String get alarmSound => 'Alarm sound';
+
+  @override
+  String get alarmSoundHint =>
+      'The sensor beeps when CO₂ is above its alarm threshold. The setting is stored in the sensor.';
+
+  @override
+  String get alarmSoundNeedsConnection =>
+      'Connect the sensor to change this setting.';
+
+  @override
+  String get alarmSoundReading => 'Reading from the sensor…';
+
+  @override
+  String get alarmSoundUnknown => 'The sensor did not report its state.';
+
+  @override
+  String get alarmSoundFailed => 'The sensor did not confirm the change.';
+
+  @override
   String get deviceName => 'Sensor name';
 
   @override
